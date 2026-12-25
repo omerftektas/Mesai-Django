@@ -1,0 +1,13 @@
+.env
+.venv
+var
+staticfiles
+__pycache__
+**/__pycache__
+*.sqlite3
+*.tar.gz
+*.zip
+.git
+
+var-release
+compose.release.yaml

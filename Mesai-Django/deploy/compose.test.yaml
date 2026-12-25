@@ -1,0 +1,37 @@
+# Isolated disposable test services. No production volumes, ports or secrets.
+services:
+  test-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: mesai_checks
+      POSTGRES_USER: mesai_checks
+      POSTGRES_PASSWORD: isolated-test-only
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesai_checks -d mesai_checks"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ../static:/app/static:ro
+      - ../templates:/app/templates:ro
+      - ../tests/frontend:/app/tests/frontend:ro
+    command: ["node", "tests/frontend/run.cjs"]
+  tests:
+    image: ${MESAI_TEST_IMAGE:?Test edilecek surum imaji gerekli}
+    environment:
+      DJANGO_ENV: development
+      DJANGO_SECRET_KEY: isolated-test-secret-key-not-used-in-production-1234567890
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgresql://mesai_checks:isolated-test-only@test-db:5432/mesai_checks
+      DATA_DIR: /tmp/mesai-checks
+    tmpfs:
+      - /tmp/mesai-checks:uid=10001,gid=10001,mode=0700
+    depends_on:
+      test-db:
+        condition: service_healthy
+    command: ["python", "deploy/check_release.py"]

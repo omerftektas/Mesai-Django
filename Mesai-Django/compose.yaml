@@ -1,0 +1,65 @@
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    logging: *bounded-logs
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mesai
+      POSTGRES_USER: mesai
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Once python deploy/init_env.py calistir}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesai -d mesai"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  web:
+    logging: *bounded-logs
+    build: .
+    restart: unless-stopped
+    environment:
+      DJANGO_ENV: production
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Once python deploy/init_env.py calistir}
+      DJANGO_ALLOWED_HOSTS: ${DOMAIN:?Alan adini belirle}
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
+      DATABASE_URL: postgresql://mesai:${DB_PASSWORD}@db:5432/mesai
+      DATA_DIR: /app/var
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MONITOR_EMAIL_TO: ${MONITOR_EMAIL_TO:-}
+    volumes:
+      - web_data:/app/var
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+  caddy:
+    logging: *bounded-logs
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Alan adini belirle}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+volumes:
+  db_data:
+  web_data:
+  caddy_data:
+  caddy_config:

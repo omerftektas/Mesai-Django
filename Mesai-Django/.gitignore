@@ -1,0 +1,10 @@
+.env
+.venv/
+var/
+staticfiles/
+__pycache__/
+*.pyc
+*.sqlite3
+*.tar.gz
+*.zip
+test-*
